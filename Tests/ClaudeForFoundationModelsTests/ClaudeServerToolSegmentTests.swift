@@ -1,6 +1,7 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 
+#if canImport(FoundationModels)
 import Foundation
 import Testing
 
@@ -8,6 +9,7 @@ import Testing
 
 @Suite struct ClaudeServerToolSegmentTests {
   @Test func `segments expose the tool name for generic rendering`() {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     #expect(
       ClaudeServerToolSegment(id: "s", content: .webSearch(.init(query: "q"))).toolName
         == "web_search"
@@ -29,3 +31,4 @@ import Testing
     )
   }
 }
+#endif

@@ -1,6 +1,7 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 
+#if canImport(FoundationModels)
 import ClaudeForFoundationModels
 import Foundation
 import FoundationModels
@@ -16,6 +17,14 @@ import FoundationModels
 @main
 struct ClaudeExample {
   static func main() async {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else {
+      fail("ClaudeExample requires iOS/macOS 27.0 or newer.")
+    }
+    await run()
+  }
+
+  @available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
+  private static func run() async {
     guard
       let key = ProcessInfo.processInfo.environment["ANTHROPIC_API_KEY"],
       !key.isEmpty
@@ -85,3 +94,15 @@ private func fail(_ message: String) -> Never {
   FileHandle.standardError.write(Data((message + "\n").utf8))
   exit(1)
 }
+#else
+import Foundation
+
+@main
+struct ClaudeExample {
+  static func main() {
+    FileHandle.standardError.write(
+      Data("ClaudeExample requires FoundationModels (iOS/macOS 27.0+).\n".utf8))
+    exit(1)
+  }
+}
+#endif

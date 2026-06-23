@@ -1,6 +1,7 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 
+#if canImport(FoundationModels)
 import ClaudeAPI
 import Foundation
 import Testing
@@ -8,6 +9,7 @@ import Testing
 @testable import ClaudeForFoundationModels
 
 @Suite struct EventTranslatorTests {
+  @available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
   private func translated(_ jsonLines: [String]) async throws -> [RecordedEvent] {
     try await recordedEvents { channel in
       let translator = EventTranslator(responseEntryID: "r", toolCallsEntryID: "t")
@@ -16,6 +18,7 @@ import Testing
   }
 
   @Test func `text deltas become appendText events`() async throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let events = try await translated([
       #"{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}"#,
       #"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hello"}}"#,
@@ -33,6 +36,7 @@ import Testing
   }
 
   @Test func `thinking deltas become reasoning appendText events`() async throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let events = try await translated([
       #"{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}"#,
       #"{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"Let me think"}}"#,
@@ -49,6 +53,7 @@ import Testing
   }
 
   @Test func `tool call streams to a separate tool-calls entry`() async throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let events = try await translated([
       #"{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"toolu_1","name":"getWeather","input":{}}}"#,
       #"{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"city\":"}}"#,
@@ -82,6 +87,7 @@ import Testing
   }
 
   @Test func `structured output streams as plain text deltas`() async throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     // With output_config.format the response is constrained-decoded JSON
     // streaming as ordinary text deltas — no synthetic tool, no special routing.
     let events = try await translated([
@@ -98,6 +104,7 @@ import Testing
   }
 
   @Test func `usage is cumulative and wholesale`() async throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let events = try await translated([
       #"{"type":"message_start","message":{"id":"msg_1","model":"x","role":"assistant","content":[],"usage":{"input_tokens":100,"output_tokens":1,"cache_read_input_tokens":80,"cache_creation_input_tokens":15}}}"#,
       #"{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":42}}"#,
@@ -118,6 +125,7 @@ import Testing
   }
 
   @Test func `error event throws the typed APIError`() async throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     await #expect(throws: APIError.self) {
       try await translated([
         #"{"type":"error","error":{"type":"overloaded_error","message":"busy"}}"#
@@ -126,6 +134,7 @@ import Testing
   }
 
   @Test func `signature delta becomes reasoning updateSignature`() async throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let events = try await translated([
       #"{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}"#,
       #"{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"hmm"}}"#,
@@ -147,6 +156,7 @@ import Testing
   }
 
   @Test func `server tool input arriving whole in the start block is parsed`() async throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     // The agentic search flow delivers the call input in content_block_start
     // with no input_json_delta events. The segment is surfaced at block start
     // and re-emitted (unchanged) at block stop.
@@ -166,6 +176,7 @@ import Testing
   }
 
   @Test func `redacted thinking becomes a marked signature-only reasoning entry`() async throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let events = try await translated([
       #"{"type":"content_block_start","index":0,"content_block":{"type":"redacted_thinking","data":"AAEC"}}"#,
       #"{"type":"content_block_stop","index":0}"#,
@@ -186,6 +197,7 @@ import Testing
   }
 
   @Test func `unknown events and deltas are ignored, not thrown`() async throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let events = try await translated([
       #"{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}"#,
       #"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hi"}}"#,
@@ -196,6 +208,7 @@ import Testing
   }
 
   @Test func `server tool use and result become custom segments`() async throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let events = try await translated([
       #"{"type":"content_block_start","index":0,"content_block":{"type":"server_tool_use","id":"srv_1","name":"web_search","input":{}}}"#,
       #"{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"query\":"}}"#,
@@ -249,3 +262,4 @@ private func stream(_ jsonLines: [String]) -> AsyncThrowingStream<StreamEvent, E
     continuation.finish()
   }
 }
+#endif

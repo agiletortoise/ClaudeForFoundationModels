@@ -1,6 +1,7 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 
+#if canImport(FoundationModels)
 import Foundation
 import FoundationModels
 
@@ -23,6 +24,7 @@ import FoundationModels
 ///   }
 /// }
 /// ```
+@available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
 public struct ClaudeServerToolSegment: Transcript.CustomSegment {
   public let id: String
   public let content: Content
@@ -271,3 +273,4 @@ public struct ClaudeServerToolSegment: Transcript.CustomSegment {
   public var promptRepresentation: Prompt { Prompt(description) }
   public var instructionsRepresentation: Instructions { Instructions(description) }
 }
+#endif

@@ -1,6 +1,7 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 
+#if canImport(FoundationModels)
 import ClaudeAPI
 import Foundation
 import FoundationModels
@@ -10,6 +11,7 @@ import Testing
 
 @Suite struct RequestBuilderTests {
   @Test func `instructions become the system prompt`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let transcript = Transcript(entries: [
       .instructions(.init(segments: [.text(.init(content: "Be concise."))], toolDefinitions: [])),
       .prompt(.init(segments: [.text(.init(content: "Hello"))])),
@@ -25,6 +27,7 @@ import Testing
   }
 
   @Test func `multi-turn entries map to alternating messages`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let transcript = Transcript(entries: [
       .prompt(.init(segments: [.text(.init(content: "Hi"))])),
       .response(.init(assetIDs: [], segments: [.text(.init(content: "Hello!"))])),
@@ -35,6 +38,7 @@ import Testing
   }
 
   @Test func `tool calls and outputs round-trip`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let transcript = Transcript(entries: [
       .prompt(.init(segments: [.text(.init(content: "Weather in SF?"))])),
       .toolCalls(
@@ -77,6 +81,7 @@ import Testing
   }
 
   @Test func `enabled tools become tool definitions with full schema`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let request = LanguageModelExecutorGenerationRequest.make(
       transcript: Transcript(entries: [.prompt(.init(segments: [.text(.init(content: "Hi"))]))]),
       enabledTools: [
@@ -103,6 +108,7 @@ import Testing
   }
 
   @Test func `schema becomes output_config.format with strict json schema`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let request = LanguageModelExecutorGenerationRequest.make(
       transcript: Transcript(entries: [
         .prompt(.init(segments: [.text(.init(content: "Plan a trip"))]))
@@ -132,6 +138,7 @@ import Testing
   }
 
   @Test func `nested schemas are sanitized recursively`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     // NestedArgs has a nested @Generable, which encodes nested x-order keys.
     let request = LanguageModelExecutorGenerationRequest.make(
       transcript: Transcript(entries: [
@@ -151,6 +158,7 @@ import Testing
   }
 
   @Test func `reasoningLevel maps to effort`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     var contextOptions = ContextOptions()
     contextOptions.reasoningLevel = .deep
     let request = LanguageModelExecutorGenerationRequest.make(
@@ -164,6 +172,7 @@ import Testing
   }
 
   @Test func `effort is dropped on models that reject it`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     var contextOptions = ContextOptions()
     contextOptions.reasoningLevel = .deep
     let request = LanguageModelExecutorGenerationRequest.make(
@@ -178,6 +187,7 @@ import Testing
   }
 
   @Test func `bare default capabilities send only the core request`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     // Defaults opt into nothing — a custom model with `.init()` must produce
     // a request every Claude model accepts.
     var options = GenerationOptions()
@@ -199,6 +209,7 @@ import Testing
   }
 
   @Test func `thinking is omitted on models that reject adaptive thinking`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let request = LanguageModelExecutorGenerationRequest.make(
       transcript: Transcript(entries: [
         .prompt(.init(segments: [.text(.init(content: "Hi"))]))
@@ -210,6 +221,7 @@ import Testing
   }
 
   @Test func `a schema on a model without structured output fails loudly`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     // A schema is a contract, not a hint — dropping it silently would surface
     // later as a decode failure.
     let request = LanguageModelExecutorGenerationRequest.make(
@@ -225,6 +237,7 @@ import Testing
   }
 
   @Test func `a custom model's declared capabilities drive the request`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     var contextOptions = ContextOptions()
     contextOptions.reasoningLevel = .deep
     let request = LanguageModelExecutorGenerationRequest.make(
@@ -242,6 +255,7 @@ import Testing
   }
 
   @Test func `a fixed effort overrides reasoningLevel and reaches the wire`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     var contextOptions = ContextOptions()
     contextOptions.reasoningLevel = .light
     let request = LanguageModelExecutorGenerationRequest.make(
@@ -255,6 +269,7 @@ import Testing
   }
 
   @Test func `a custom reasoning level naming a Claude effort maps directly`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     var contextOptions = ContextOptions()
     contextOptions.reasoningLevel = .custom("xhigh")
     let request = LanguageModelExecutorGenerationRequest.make(
@@ -268,6 +283,7 @@ import Testing
   }
 
   @Test func `reasoning replays as a thinking block in the same assistant turn`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let signature = Data([0xAA, 0xBB])
     let transcript = Transcript(entries: [
       .prompt(.init(segments: [.text(.init(content: "Weather in SF?"))])),
@@ -306,6 +322,7 @@ import Testing
   }
 
   @Test func `required tool calling maps to tool_choice any and drops thinking`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     // The API rejects thinking alongside forced tool use; the forced call is
     // the contract, so thinking yields.
     var options = GenerationOptions()
@@ -323,6 +340,7 @@ import Testing
   }
 
   @Test func `disallowed tool calling maps to tool_choice none and keeps thinking`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     var options = GenerationOptions()
     options.toolCallingMode = .disallowed
     let request = LanguageModelExecutorGenerationRequest.make(
@@ -338,6 +356,7 @@ import Testing
   }
 
   @Test func `sampling flows on models without thinking`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     var options = GenerationOptions()
     options.temperature = 0.5
     let request = LanguageModelExecutorGenerationRequest.make(
@@ -350,6 +369,7 @@ import Testing
   }
 
   @Test func `sampling modes map to their wire parameters`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     func built(_ mode: GenerationOptions.SamplingMode) throws -> MessagesRequest {
       var options = GenerationOptions()
       options.samplingMode = mode
@@ -365,6 +385,7 @@ import Testing
   }
 
   @Test func `sampling is dropped when thinking is on`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     // The API rejects temperature/top_p/top_k alongside thinking — sampling
     // is a hint, thinking wins.
     var options = GenerationOptions()
@@ -381,6 +402,7 @@ import Testing
   }
 
   @Test func `redacted reasoning replays as a redacted_thinking block`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let redacted = Data([0x01, 0x02, 0x03])
     let transcript = Transcript(entries: [
       .prompt(.init(segments: [.text(.init(content: "Hi"))])),
@@ -395,6 +417,7 @@ import Testing
   }
 
   @Test func `server tool segments replay as server tool wire blocks`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let activity = ClaudeServerToolSegment(
       id: "srv_1",
       content: .webSearch(
@@ -446,6 +469,7 @@ import Testing
   }
 
   @Test func `an in-flight server tool round trip replays as nothing`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     // The API hard-rejects an unpaired server_tool_use; a call whose result
     // never arrived (cancelled turn) must not wedge later requests.
     let transcript = Transcript(entries: [
@@ -466,6 +490,7 @@ import Testing
   }
 
   @Test func `reasoning is not replayed when forced tool use disables thinking`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     var options = GenerationOptions()
     options.toolCallingMode = .required
     let transcript = Transcript(entries: [
@@ -489,6 +514,7 @@ import Testing
   }
 
   @Test func `a marked redacted entry replays as redacted_thinking even with text`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let payload = Data([0xAA])
     let transcript = Transcript(entries: [
       .prompt(.init(segments: [.text(.init(content: "Hi"))])),
@@ -506,6 +532,7 @@ import Testing
   }
 
   @Test func `server tool content survives a Codable round trip`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     // The framework persists custom segments via Codable; every case must
     // round-trip without losing replay-critical fields.
     let cases: [ClaudeServerToolSegment.Content] = [
@@ -568,6 +595,7 @@ import Testing
   }
 
   @Test func `prompt images in history become image blocks`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let transcript = Transcript(entries: [
       .prompt(
         .init(segments: [
@@ -589,6 +617,7 @@ import Testing
   }
 
   @Test func `tool output images become image blocks in the tool result`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let transcript = Transcript(entries: [
       .prompt(.init(segments: [.text(.init(content: "Screenshot the page"))])),
       .toolCalls(
@@ -621,6 +650,7 @@ import Testing
   }
 
   @Test func `maximumResponseTokens maps to max_tokens`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     var options = GenerationOptions()
     options.maximumResponseTokens = 512
     let request = LanguageModelExecutorGenerationRequest.make(
@@ -632,6 +662,7 @@ import Testing
   }
 
   @Test func `an empty allowlist fails closed by omitting the tool`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     // `.allowing([])` permits no domain; the wire can't express that, so the
     // tool is dropped rather than silently becoming unrestricted.
     let request = LanguageModelExecutorGenerationRequest.make(
@@ -650,6 +681,7 @@ import Testing
   }
 
   @Test func `server tools encode with versioned type and flat config`() throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let request = LanguageModelExecutorGenerationRequest.make(
       transcript: Transcript(entries: [.prompt(.init(segments: [.text(.init(content: "Search"))]))]
       ),
@@ -688,17 +720,21 @@ import Testing
   }
 }
 
+@available(iOS 26.0, macOS 26.0, visionOS 26.0, watchOS 26.0, *)
 @Generable
 private struct TestArgs {
   var city: String
 }
 
+@available(iOS 26.0, macOS 26.0, visionOS 26.0, watchOS 26.0, *)
 @Generable
 private struct NestedArgs {
   var inner: NestedInner
 }
 
+@available(iOS 26.0, macOS 26.0, visionOS 26.0, watchOS 26.0, *)
 @Generable
 private struct NestedInner {
   var value: String
 }
+#endif

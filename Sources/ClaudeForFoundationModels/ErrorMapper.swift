@@ -1,12 +1,14 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 
+#if canImport(FoundationModels)
 import ClaudeAPI
 import Foundation
 import FoundationModels
 
 /// Maps Messages API failures onto the framework's typed errors so app
 /// developers can pattern-match on well-known cases.
+@available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
 enum ErrorMapper {
   static func map(_ error: any Error) -> any Error {
     if let api = error as? APIError {
@@ -53,3 +55,4 @@ enum ErrorMapper {
     }
   }
 }
+#endif

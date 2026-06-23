@@ -1,6 +1,7 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 
+#if canImport(FoundationModels)
 import ClaudeAPI
 import Foundation
 import FoundationModels
@@ -9,6 +10,7 @@ import FoundationModels
 ///
 /// One executor is created per unique ``Configuration`` and reused. Heavy
 /// resources (the HTTP client) live here, not on ``ClaudeLanguageModel``.
+@available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
 public struct ClaudeExecutor: LanguageModelExecutor {
   public typealias Model = ClaudeLanguageModel
 
@@ -107,3 +109,4 @@ public struct ClaudeExecutor: LanguageModelExecutor {
     }
   }
 }
+#endif

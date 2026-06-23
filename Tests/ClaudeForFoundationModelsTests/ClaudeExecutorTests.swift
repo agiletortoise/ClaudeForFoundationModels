@@ -1,16 +1,17 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 
+#if canImport(FoundationModels)
 import ClaudeAPI
 import Foundation
 import FoundationModels
-import Synchronization
 import Testing
 
 @testable import ClaudeForFoundationModels
 
 @Suite struct ClaudeExecutorTests {
   @Test func `api key auth sends x-api-key`() async throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let transport = MockTransport(body: okStream)
     let executor = ClaudeExecutor(configuration: config(.apiKey("sk-test")), transport: transport)
 
@@ -27,6 +28,7 @@ import Testing
   }
 
   @Test func `proxied auth sends the proxy headers and no api key`() async throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let auth = AuthMode.proxied(headers: ["X-App-Token": "abc"])
     let transport = MockTransport(body: okStream)
     let executor = ClaudeExecutor(configuration: config(auth), transport: transport)
@@ -41,6 +43,7 @@ import Testing
   }
 
   @Test func `an empty api key fails with missingCredential before any request`() async throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let transport = MockTransport(body: okStream)
     let executor = ClaudeExecutor(configuration: config(.apiKey("")), transport: transport)
 
@@ -61,6 +64,7 @@ import Testing
   }
 
   @Test func `a streamed response reaches the channel`() async throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let transport = MockTransport(body: okStream)
     let executor = ClaudeExecutor(configuration: config(.apiKey("sk-test")), transport: transport)
 
@@ -79,6 +83,7 @@ import Testing
   }
 
   @Test func `a streamed API error is mapped to a typed LanguageModelError`() async throws {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let transport = MockTransport(
       status: 429,
       body: Data(#"{"type":"error","error":{"type":"rate_limit_error","message":"slow"}}"#.utf8)
@@ -102,6 +107,7 @@ import Testing
 
   // MARK: - Fixtures
 
+  @available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
   private func config(_ auth: AuthMode) -> ClaudeExecutor.Configuration {
     .init(
       model: .sonnet4_6,
@@ -111,10 +117,12 @@ import Testing
     )
   }
 
+  @available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
   private func model(_ auth: AuthMode) -> ClaudeLanguageModel {
     ClaudeLanguageModel(name: .sonnet4_6, auth: auth)
   }
 
+  @available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
   private func prompt() -> LanguageModelExecutorGenerationRequest {
     .make(
       transcript: Transcript(entries: [.prompt(.init(segments: [.text(.init(content: "hi"))]))])
@@ -144,24 +152,25 @@ import Testing
 private final class MockTransport: HTTPTransport {
   let status: Int
   let body: Data
-  private let captured = Mutex<URLRequest?>(nil)
+  private let lock = NSLock()
+  private nonisolated(unsafe) var _captured: URLRequest?
 
   init(status: Int = 200, body: Data) {
     self.status = status
     self.body = body
   }
 
-  var lastRequest: URLRequest? { captured.withLock { $0 } }
+  var lastRequest: URLRequest? { lock.withLock { _captured } }
 
   func data(for request: URLRequest) async throws -> (Data, URLResponse) {
-    captured.withLock { $0 = request }
+    lock.withLock { _captured = request }
     return (body, response(request))
   }
 
   func bytes(
     for request: URLRequest
   ) async throws -> (AsyncThrowingStream<UInt8, Error>, URLResponse) {
-    captured.withLock { $0 = request }
+    lock.withLock { _captured = request }
     let body = self.body
     let stream = AsyncThrowingStream<UInt8, Error> { continuation in
       for byte in body { continuation.yield(byte) }
@@ -179,3 +188,4 @@ private final class MockTransport: HTTPTransport {
     )!
   }
 }
+#endif

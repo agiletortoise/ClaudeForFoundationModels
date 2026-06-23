@@ -1,11 +1,13 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 
+#if canImport(FoundationModels)
 import ClaudeAPI
 import Foundation
 import FoundationModels
 
 /// Pure translation: framework request → Messages API request body.
+@available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
 enum RequestBuilder {
   struct Built {
     var request: MessagesRequest
@@ -366,3 +368,4 @@ enum RequestBuilder {
     }
   }
 }
+#endif

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import Foundation
-import Synchronization
 import Testing
 
 @testable import ClaudeAPI
@@ -256,7 +255,8 @@ private final class MockTransport: HTTPTransport {
   let headers: [String: String]
   let body: Data
 
-  private let captured = Mutex<URLRequest?>(nil)
+  private let lock = NSLock()
+  private nonisolated(unsafe) var _captured: URLRequest?
 
   init(status: Int = 200, headers: [String: String] = [:], body: Data) {
     self.status = status
@@ -264,7 +264,7 @@ private final class MockTransport: HTTPTransport {
     self.body = body
   }
 
-  var lastRequest: URLRequest? { captured.withLock { $0 } }
+  var lastRequest: URLRequest? { lock.withLock { _captured } }
 
   func data(for request: URLRequest) async throws -> (Data, URLResponse) {
     record(request)
@@ -284,7 +284,7 @@ private final class MockTransport: HTTPTransport {
   }
 
   private func record(_ request: URLRequest) {
-    captured.withLock { $0 = request }
+    lock.withLock { _captured = request }
   }
 
   private func response(for request: URLRequest) -> URLResponse {

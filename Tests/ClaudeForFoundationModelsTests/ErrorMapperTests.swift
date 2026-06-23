@@ -1,6 +1,7 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 
+#if canImport(FoundationModels)
 import ClaudeAPI
 import Foundation
 import FoundationModels
@@ -9,6 +10,7 @@ import Testing
 @testable import ClaudeForFoundationModels
 
 @Suite struct ErrorMapperTests {
+  @available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
   private func mapped(
     _ kind: APIError.Kind,
     _ message: String = "boom",
@@ -20,6 +22,7 @@ import Testing
   }
 
   @Test func `rate limit becomes rateLimited with no reset date`() {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     guard case LanguageModelError.rateLimited(let payload) = mapped(.rateLimit, "slow down") else {
       Issue.record("expected rateLimited")
       return
@@ -29,6 +32,7 @@ import Testing
   }
 
   @Test func `overloaded becomes rateLimited with no fabricated reset date`() {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     guard case LanguageModelError.rateLimited(let payload) = mapped(.overloaded) else {
       Issue.record("expected rateLimited")
       return
@@ -38,6 +42,7 @@ import Testing
   }
 
   @Test func `request too large becomes contextSizeExceeded`() {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     guard case LanguageModelError.contextSizeExceeded = mapped(.requestTooLarge) else {
       Issue.record("expected contextSizeExceeded")
       return
@@ -45,6 +50,7 @@ import Testing
   }
 
   @Test func `invalid request mentioning context becomes contextSizeExceeded`() {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     guard
       case LanguageModelError.contextSizeExceeded = mapped(
         .invalidRequest,
@@ -57,14 +63,17 @@ import Testing
   }
 
   @Test func `plain invalid request passes through unchanged`() {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     #expect((mapped(.invalidRequest, "missing field") as? APIError)?.kind == .invalidRequest)
   }
 
   @Test func `not found passes through unchanged`() {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     #expect((mapped(.notFound) as? APIError)?.kind == .notFound)
   }
 
   @Test func `authentication becomes missingCredential`() {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     guard case ClaudeError.missingCredential = mapped(.authentication) else {
       Issue.record("expected missingCredential for auth")
       return
@@ -72,16 +81,19 @@ import Testing
   }
 
   @Test func `permission passes through unchanged`() {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     // A valid credential without access is not a missing credential — keep
     // the API's own message so the developer sees what was denied.
     #expect((mapped(.permission) as? APIError)?.kind == .permission)
   }
 
   @Test func `generic api error passes through unchanged`() {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     #expect((mapped(.api, "internal error") as? APIError)?.kind == .api)
   }
 
   @Test func `request id is folded into the debug description`() {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     guard
       case LanguageModelError.rateLimited(let payload) = mapped(
         .rateLimit,
@@ -97,6 +109,7 @@ import Testing
   }
 
   @Test func `URLError timeout becomes a LanguageModelError timeout`() {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     guard case LanguageModelError.timeout = ErrorMapper.map(URLError(.timedOut)) else {
       Issue.record("expected timeout")
       return
@@ -104,15 +117,18 @@ import Testing
   }
 
   @Test func `a non-timeout URLError passes through unchanged`() {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let original = URLError(.notConnectedToInternet)
     #expect((ErrorMapper.map(original) as? URLError)?.code == .notConnectedToInternet)
   }
 
   @Test func `an unrecognized API error kind passes through as the APIError`() {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     #expect((mapped(.other, "novel failure") as? APIError)?.kind == .other)
   }
 
   @Test func `image preparation failures map to unsupportedTranscriptContent`() {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     guard
       case LanguageModelError.unsupportedTranscriptContent(let payload) = ErrorMapper.map(
         ClaudeImage.Error.tooLarge(byteCount: 99)
@@ -125,7 +141,9 @@ import Testing
   }
 
   @Test func `unrecognized errors pass through unchanged`() {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     struct Marker: Error {}
     #expect(ErrorMapper.map(Marker()) is Marker)
   }
 }
+#endif

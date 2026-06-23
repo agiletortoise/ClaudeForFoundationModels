@@ -102,7 +102,7 @@ package struct ClaudeClient: Sendable {
     for body: MessagesRequest,
     headers: [String: String]
   ) throws -> URLRequest {
-    var req = URLRequest(url: configuration.baseURL.appending(path: "v1/messages"))
+    var req = URLRequest(url: configuration.baseURL.appendingPathComponent("v1/messages"))
     req.httpMethod = "POST"
     req.setValue("application/json", forHTTPHeaderField: "content-type")
     req.setValue(configuration.version, forHTTPHeaderField: "anthropic-version")

@@ -1,6 +1,7 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 
+#if canImport(FoundationModels)
 import CoreGraphics
 import Foundation
 import FoundationModels
@@ -24,6 +25,7 @@ func makeTestImage(width: Int = 4, height: Int = 4) -> CGImage {
   return context.makeImage()!
 }
 
+@available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
 extension LanguageModelExecutorGenerationRequest {
   /// The SDK's memberwise initializer has no defaults; tests only vary a few
   /// fields.
@@ -49,6 +51,7 @@ extension LanguageModelExecutorGenerationRequest {
 /// Equatable mirror of the channel events the bridge emits, so tests can
 /// assert on whole event sequences — the framework's event types aren't
 /// `Equatable`.
+@available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
 enum RecordedEvent: Equatable {
   case responseText(entryID: String?, text: String, tokenCount: Int)
   case responseCustomSegment(
@@ -154,6 +157,7 @@ enum RecordedEvent: Equatable {
 /// order. The channel has no finish API, so a sentinel response event marks
 /// the end of production and terminates the drain. Errors from `produce`
 /// surface after the drain, mirroring how the framework consumes the channel.
+@available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
 func recordedEvents(
   _ produce: @escaping @Sendable (LanguageModelExecutorGenerationChannel) async throws -> Void
 ) async throws -> [RecordedEvent] {
@@ -186,3 +190,4 @@ func recordedEvents(
   try await producer.value
   return events
 }
+#endif

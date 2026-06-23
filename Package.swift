@@ -6,10 +6,11 @@ import PackageDescription
 
 let package = Package(
   name: "ClaudeForFoundationModels",
-  // Every OS where Foundation Models supports server-side language models.
-  // Spelled as strings because the .v27 constants require tools-version 6.4.
+  // Minimum deployment targets for the package. ClaudeAPI compiles everywhere;
+  // ClaudeForFoundationModels symbols are gated on FoundationModels availability
+  // (iOS/macOS/visionOS/watchOS 27+) via #if canImport(FoundationModels).
   platforms: [
-    .iOS("27.0"), .macOS("27.0"), .visionOS("27.0"), .watchOS("27.0"),
+    .iOS("15.6"), .macOS("12.4"),
   ],
   products: [
     .library(name: "ClaudeForFoundationModels", targets: ["ClaudeForFoundationModels"])

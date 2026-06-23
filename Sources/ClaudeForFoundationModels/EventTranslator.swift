@@ -1,10 +1,13 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 
+#if canImport(FoundationModels)
 import ClaudeAPI
 import Foundation
 import FoundationModels
 
+/// Marks a reasoning entry as a redacted thought — replayed as
+/// `redacted_thinking` rather than a `thinking` block.
 /// Marks a reasoning entry as a redacted thought — replayed as
 /// `redacted_thinking` rather than a `thinking` block.
 let redactedThinkingMetadataKey = "claude.redactedThinking"
@@ -14,6 +17,7 @@ let redactedThinkingMetadataKey = "claude.redactedThinking"
 /// One translation produces at most one response entry and one tool-calls
 /// entry; their IDs are fixed at init so every event for a turn targets the
 /// same entries.
+@available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
 struct EventTranslator: Sendable {
   let responseEntryID: String
   let toolCallsEntryID: String
@@ -280,3 +284,4 @@ struct EventTranslator: Sendable {
     return type.hasSuffix(suffix) ? String(type.dropLast(suffix.count)) : type
   }
 }
+#endif

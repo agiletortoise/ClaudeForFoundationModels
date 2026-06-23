@@ -1,6 +1,7 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 
+#if canImport(FoundationModels)
 import Foundation
 import FoundationModels
 import Testing
@@ -9,6 +10,7 @@ import Testing
 
 @Suite struct ClaudeLanguageModelTests {
   @Test func `advertised capabilities follow the model's declared capabilities`() {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let full = ClaudeLanguageModel(name: .sonnet4_6, auth: .apiKey("k"))
     #expect(full.capabilities.contains(.toolCalling))
     #expect(full.capabilities.contains(.vision))
@@ -17,6 +19,7 @@ import Testing
   }
 
   @Test func `a restricted model doesn't advertise what the bridge won't send`() {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let limited = ClaudeLanguageModel(
       name: ClaudeModel(
         id: "claude-test",
@@ -31,7 +34,9 @@ import Testing
   }
 
   @Test func `a fixed effort flows into the executor configuration`() {
+    guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *) else { return }
     let model = ClaudeLanguageModel(name: .opus4_8, auth: .apiKey("k"), fixedEffort: .max)
     #expect(model.executorConfiguration.fixedEffort == .max)
   }
 }
+#endif

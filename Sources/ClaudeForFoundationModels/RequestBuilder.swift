@@ -340,9 +340,11 @@ enum RequestBuilder {
     switch options.samplingMode?.kind {
     case .greedy:
       req.temperature = 0
-    case .top(let k, _):  // the API has no sampling-seed parameter
+    case .randomTopK(let k, let seed):
+      _ = seed  // the API has no sampling-seed parameter
       req.topK = k
-    case .nucleus(let threshold, _):
+    case .randomProbabilityThreshold(let threshold, let seed):
+      _ = seed
       req.topP = threshold
     case nil:
       break

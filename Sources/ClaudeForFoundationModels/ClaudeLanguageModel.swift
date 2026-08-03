@@ -33,7 +33,7 @@ public struct ClaudeLanguageModel: Sendable {
   let authMode: AuthMode
 
   /// - Parameters:
-  ///   - name: Claude model identifier. Use a constant (`.sonnet4_6`, `.opus4_8`,
+  ///   - name: Claude model identifier. Use a constant (`.sonnet5`, `.opus5`,
   ///     `.haiku4_5`), or construct a ``ClaudeModel`` with explicit capabilities
   ///     for IDs not yet compiled in.
   ///   - auth: Credential mode. `.apiKey` for prototyping; `.proxied` with a
@@ -77,10 +77,21 @@ public struct ClaudeLanguageModel: Sendable {
     self.timeout = timeout
   }
 
-  /// Idempotent. Currently a no-op — the API-key and proxy modes need no
-  /// preparation. Kept as part of the protocol surface so a future interactive
-  /// auth mode has a slot.
-  public func authenticateIfNeeded() async throws {}
+  /// Idempotent. Under ``AuthMode/appAttest(clientID:)``, performs the
+  /// first-run device attestation so its multi-second cost and any failure
+  /// surface here instead of on the first request. A no-op for every other
+  /// mode.
+  public func authenticateIfNeeded() async throws {
+    guard case .appAttest = authMode else { return }
+    let configuration = executorConfiguration
+    do {
+      guard let session = try ClaudeExecutor.makeAttestSession(for: configuration)
+      else { throw ClaudeError.attestationUnsupported }
+      try await session.attestIfNeeded()
+    } catch {
+      throw ErrorMapper.map(error, usesAppAttest: true)
+    }
+  }
 
   public static let defaultBaseURL = URL(string: "https://api.anthropic.com")!
 }
@@ -96,7 +107,7 @@ extension ClaudeLanguageModel: LanguageModel {
     if model.capabilities.imageInput { capabilities.append(.vision) }
     if model.capabilities.adaptiveThinking { capabilities.append(.reasoning) }
     if model.capabilities.structuredOutput { capabilities.append(.guidedGeneration) }
-    return LanguageModelCapabilities(capabilities: capabilities)
+    return LanguageModelCapabilities(capabilities)
   }
 
   public var executorConfiguration: ClaudeExecutor.Configuration {

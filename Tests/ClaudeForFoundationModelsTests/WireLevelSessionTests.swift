@@ -54,6 +54,7 @@ import Testing
 /// and records the first non-empty request body. Connections that close
 /// without delivering a body (probes, retries) are ignored rather than
 /// allowed to poison the capture.
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
 private final class SSEStubServer: Sendable {
   private final class State: Sendable {
     let captured = Mutex<Data?>(nil)

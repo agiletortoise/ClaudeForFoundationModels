@@ -319,15 +319,3 @@ struct StubbedExecutor: LanguageModelExecutor {
   }
 }
 
-/// Server-tool segments of every response entry in the transcript, in order.
-func serverToolSegments(in transcript: Transcript) -> [ClaudeServerToolSegment] {
-  transcript
-    .flatMap { entry -> [Transcript.Segment] in
-      if case .response(let response) = entry { return response.segments }
-      return []
-    }
-    .compactMap { segment in
-      if case .custom(let custom) = segment { return custom as? ClaudeServerToolSegment }
-      return nil
-    }
-}

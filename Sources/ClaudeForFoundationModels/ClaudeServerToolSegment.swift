@@ -4,26 +4,16 @@
 import Foundation
 import FoundationModels
 
-/// One server-side tool round-trip (web search, web fetch, code execution),
-/// surfaced in the transcript as a custom segment.
+/// One server-side tool round-trip (web search, web fetch, code execution).
 ///
-/// A segment appears when the model invokes the tool and is updated in place
-/// when the result arrives — the result field is `nil` only while the call is
-/// still in flight mid-stream.
-///
-/// ```swift
-/// if case .custom(let custom) = segment,
-///   let activity = custom as? ClaudeServerToolSegment
-/// {
-///   switch activity.content {
-///   case .webSearch(let search):
-///     showQuery(search.query)
-///     if let results = search.results { showHits(results) }
-///   default: break
-///   }
-/// }
-/// ```
-public struct ClaudeServerToolSegment: Transcript.CustomSegment {
+/// This type modeled the withdrawn `Transcript.CustomSegment` surface —
+/// the 27A5237l SDK removed that protocol, the `Transcript.Segment.custom`
+/// case, and the executor channel's `updateCustomSegment` action, so
+/// server-tool activity can no longer be surfaced in or replayed from a
+/// transcript. The wire model is kept as a plain value type: streaming
+/// still parses these blocks, and the type returns to the transcript if
+/// Apple restores an equivalent surface.
+public struct ClaudeServerToolSegment: Sendable, Equatable, Codable, CustomStringConvertible {
   public let id: String
   public let content: Content
 

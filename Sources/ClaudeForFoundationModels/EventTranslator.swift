@@ -47,9 +47,6 @@ struct EventTranslator: Sendable {
     into channel: LanguageModelExecutorGenerationChannel
   ) async throws {
     var blocks: [Int: BlockKind] = [:]
-    /// In-flight server-tool calls by tool-use id, so a result updates the
-    /// same segment its call created.
-    var pendingServerTools: [String: ClaudeServerToolSegment.Content] = [:]
     var promptTokens = 0
     var cachedTokens = 0
 
@@ -97,43 +94,10 @@ struct EventTranslator: Sendable {
               action: .toolCall(id: id, name: name, action: .appendArguments("", tokenCount: 0))
             )
           )
-        case .serverToolUse(let id, let name, let input) where input != .object([:]):
-          // When the call's input arrives whole in the start block, surface
-          // the segment immediately; the stop handler re-emits the same id.
-          // An empty input means the real input is still streaming as deltas,
-          // and parsing it now would mislabel a known tool as unrecognized.
-          await channel.send(
-            .response(
-              entryID: responseEntryID,
-              action: .updateCustomSegment(
-                ClaudeServerToolSegment(
-                  id: id,
-                  content: .init(callToolName: name, input: input)
-                )
-              )
-            )
-          )
-        case .serverToolResult(let toolUseID, let type, let content):
-          // Results arrive whole in the start event, not as deltas. Updating
-          // the call's segment id folds call and result into one segment.
-          let merged =
-            pendingServerTools.removeValue(forKey: toolUseID)?
-            .merging(resultType: type, payload: content)
-            ?? .unrecognized(
-              .init(
-                toolName: toolName(fromResultType: type),
-                resultType: type,
-                resultJSON: content.jsonText
-              )
-            )
-          await channel.send(
-            .response(
-              entryID: responseEntryID,
-              action: .updateCustomSegment(
-                ClaudeServerToolSegment(id: toolUseID, content: merged)
-              )
-            )
-          )
+        // Server-tool starts and results carried transcript custom segments
+        // until the SDK withdrew `updateCustomSegment` (27A5237l); their
+        // block bookkeeping below still keeps input deltas out of the text
+        // stream, but nothing is surfaced into the transcript anymore.
         default:
           break
         }
@@ -154,24 +118,6 @@ struct EventTranslator: Sendable {
         }
 
       case .contentBlockStop(let index):
-        if case .serverToolUse(let id, let name, let initial, let accumulated) = blocks[index] {
-          // Deltas win when they streamed; otherwise the input arrived whole
-          // in the start block.
-          let payload =
-            accumulated.isEmpty
-            ? initial
-            : JSONValue.parsed(accumulated) ?? .null
-          let content = ClaudeServerToolSegment.Content(callToolName: name, input: payload)
-          pendingServerTools[id] = content
-          await channel.send(
-            .response(
-              entryID: responseEntryID,
-              action: .updateCustomSegment(
-                ClaudeServerToolSegment(id: id, content: content)
-              )
-            )
-          )
-        }
         blocks.removeValue(forKey: index)
 
       case .messageDelta(_, let usage):

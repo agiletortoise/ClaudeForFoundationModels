@@ -97,7 +97,6 @@ func thinkingTurnSSE(thinkingDeltas: [String]) -> Data {
 }
 
 /// Text of every reasoning entry in the transcript, in order, joined.
-@available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
 func reasoningText(in transcript: Transcript) -> String {
   reasoningEntries(in: transcript)
     .flatMap(\.segments)
@@ -109,7 +108,6 @@ func reasoningText(in transcript: Transcript) -> String {
 }
 
 /// Reasoning entries in the transcript, in order.
-@available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
 func reasoningEntries(in transcript: Transcript) -> [Transcript.Reasoning] {
   transcript.compactMap { entry in
     if case .reasoning(let r) = entry { return r }
@@ -147,33 +145,12 @@ func redactedThinkingTurnSSE(payload: Data) -> Data {
   ])
 }
 
-/// Canned App Attest wire bodies shared across suites.
-enum WireFixtures {
-  /// 32 bytes of 0x01, the golden-vector challenge.
-  static let challengeBody = Data(
-    #"{"challenge":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","expires_in":300}"#.utf8
-  )
-
-  /// The pre-issued challenge is the same nonce as `challengeBody`.
-  static func oauthBody(token: String, nextChallengeExpiresIn: Double? = nil) -> Data {
-    var json = #"{"access_token":"\#(token)","token_type":"Bearer","expires_in":3600"#
-    if let nextChallengeExpiresIn {
-      json += #","next_challenge":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","#
-      json += #""next_challenge_expires_in":\#(nextChallengeExpiresIn)"#
-    }
-    json += "}"
-    return Data(json.utf8)
-  }
-}
-
 /// Serves the configured responses in order, repeating the last one, and
 /// records every request it saw.
-@available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
 final class MockTransport: HTTPTransport {
   private struct CannedResponse {
     let status: Int
     let body: Data
-    var headers: [String: String]? = nil
   }
 
   private let responses: [CannedResponse]
@@ -183,15 +160,9 @@ final class MockTransport: HTTPTransport {
     self.responses = [CannedResponse(status: status, body: body)]
   }
 
-  convenience init(responses: [(status: Int, body: Data)]) {
-    self.init(responses: responses.map { ($0.status, $0.body, nil) })
-  }
-
-  init(responses: [(status: Int, body: Data, headers: [String: String]?)]) {
+  init(responses: [(status: Int, body: Data)]) {
     precondition(!responses.isEmpty, "MockTransport needs at least one response")
-    self.responses = responses.map {
-      CannedResponse(status: $0.status, body: $0.body, headers: $0.headers)
-    }
+    self.responses = responses.map { CannedResponse(status: $0.status, body: $0.body) }
   }
 
   var lastRequest: URLRequest? { recorded.withLock { $0.last } }
@@ -199,7 +170,7 @@ final class MockTransport: HTTPTransport {
 
   func data(for request: URLRequest) async throws -> (Data, URLResponse) {
     let canned = next(recording: request)
-    return (canned.body, response(request, canned))
+    return (canned.body, response(request, status: canned.status))
   }
 
   func bytes(
@@ -210,7 +181,7 @@ final class MockTransport: HTTPTransport {
       for byte in canned.body { continuation.yield(byte) }
       continuation.finish()
     }
-    return (stream, response(request, canned))
+    return (stream, response(request, status: canned.status))
   }
 
   private func next(recording request: URLRequest) -> CannedResponse {
@@ -220,12 +191,12 @@ final class MockTransport: HTTPTransport {
     }
   }
 
-  private func response(_ request: URLRequest, _ canned: CannedResponse) -> URLResponse {
+  private func response(_ request: URLRequest, status: Int) -> URLResponse {
     HTTPURLResponse(
       url: request.url!,
-      statusCode: canned.status,
+      statusCode: status,
       httpVersion: "HTTP/1.1",
-      headerFields: canned.headers
+      headerFields: nil
     )!
   }
 }
@@ -246,7 +217,6 @@ func makeTestImage(width: Int = 4, height: Int = 4) -> CGImage {
   return context.makeImage()!
 }
 
-@available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
 extension LanguageModelExecutorGenerationRequest {
   /// The SDK's memberwise initializer has no defaults; tests only vary a few
   /// fields.
@@ -273,24 +243,20 @@ extension LanguageModelExecutorGenerationRequest {
 /// injected transport, so `LanguageModelSession` exercises the full pipeline
 /// offline — request building, wire auth, SSE parsing, translation, and the
 /// framework's transcript assembly.
-@available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
 struct StubbedClaudeModel: LanguageModel {
   typealias Executor = StubbedExecutor
 
   let transport: MockTransport
   let auth: AuthMode
-  let attestSession: AppAttestSession?
   let capabilitySet: [LanguageModelCapabilities.Capability]
 
   init(
     transport: MockTransport,
     auth: AuthMode = .apiKey("sk-test"),
-    attestSession: AppAttestSession? = nil,
     capabilities: [LanguageModelCapabilities.Capability] = [.toolCalling, .reasoning]
   ) {
     self.transport = transport
     self.auth = auth
-    self.attestSession = attestSession
     self.capabilitySet = capabilities
   }
 
@@ -303,21 +269,19 @@ struct StubbedClaudeModel: LanguageModel {
   }
 
   var executorConfiguration: StubbedExecutor.Configuration {
-    .init(transport: transport, auth: auth, attestSession: attestSession)
+    .init(transport: transport, auth: auth)
   }
 }
 
-@available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
 struct StubbedExecutor: LanguageModelExecutor {
   typealias Model = StubbedClaudeModel
 
   struct Configuration: Hashable, Sendable {
     let transport: MockTransport
     let auth: AuthMode
-    let attestSession: AppAttestSession?
 
     static func == (a: Self, b: Self) -> Bool {
-      a.transport === b.transport && a.auth == b.auth && a.attestSession === b.attestSession
+      a.transport === b.transport && a.auth == b.auth
     }
 
     func hash(into hasher: inout Hasher) {
@@ -338,8 +302,7 @@ struct StubbedExecutor: LanguageModelExecutor {
         authMode: configuration.auth,
         timeout: 5
       ),
-      transport: configuration.transport,
-      attestSession: configuration.attestSession
+      transport: configuration.transport
     )
   }
 
@@ -356,16 +319,3 @@ struct StubbedExecutor: LanguageModelExecutor {
   }
 }
 
-/// Server-tool segments of every response entry in the transcript, in order.
-@available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
-func serverToolSegments(in transcript: Transcript) -> [ClaudeServerToolSegment] {
-  transcript
-    .flatMap { entry -> [Transcript.Segment] in
-      if case .response(let response) = entry { return response.segments }
-      return []
-    }
-    .compactMap { segment in
-      if case .custom(let custom) = segment { return custom as? ClaudeServerToolSegment }
-      return nil
-    }
-}

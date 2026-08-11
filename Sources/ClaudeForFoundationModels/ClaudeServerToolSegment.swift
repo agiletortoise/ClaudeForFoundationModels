@@ -13,6 +13,7 @@ import FoundationModels
 /// transcript. The wire model is kept as a plain value type: streaming
 /// still parses these blocks, and the type returns to the transcript if
 /// Apple restores an equivalent surface.
+@available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
 public struct ClaudeServerToolSegment: Sendable, Equatable, Codable, CustomStringConvertible {
   public let id: String
   public let content: Content

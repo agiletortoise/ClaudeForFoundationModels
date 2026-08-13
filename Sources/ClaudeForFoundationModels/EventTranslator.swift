@@ -14,6 +14,7 @@ import FoundationModels
 /// entries. A turn can span several responses when the API pauses it
 /// (`pause_turn`): feed each response's stream to the same translator, and
 /// ``content`` accumulates across them.
+@available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
 struct EventTranslator: Sendable {
   let responseEntryID: String
   let toolCallsEntryID: String
@@ -88,6 +89,7 @@ struct EventTranslator: Sendable {
 
   /// Relays all channel writes so the first-write callback is handled in
   /// one place instead of at every send site.
+  @available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
   private final class ChannelSink {
     private let channel: LanguageModelExecutorGenerationChannel
     private var pendingFirstWrite: (@Sendable () -> Void)?
@@ -113,6 +115,7 @@ struct EventTranslator: Sendable {
   /// - Parameter onFirstChannelWrite: Invoked once, immediately before the
   ///   first write to the channel. Events that write nothing (`ping`,
   ///   `message_start`) don't trigger it.
+  @available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
   mutating func translate(
     _ events: AsyncThrowingStream<StreamEvent, Error>,
     into channel: LanguageModelExecutorGenerationChannel,
@@ -304,6 +307,7 @@ struct EventTranslator: Sendable {
   }
 }
 
+@available(iOS 27.0, macOS 27.0, visionOS 27.0, watchOS 27.0, *)
 extension EventTranslator.TurnUsage {
   /// `input_tokens` counts only the uncached prompt; cache reads and writes
   /// arrive in separate fields. The framework's total is the whole prompt,

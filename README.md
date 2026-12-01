@@ -82,12 +82,12 @@ ANTHROPIC_API_KEY=<key> swift run ClaudeExample --search "Top spaceflight news t
 Model identifiers are values of `ClaudeModel`. Use a compiled-in constant, or construct one with explicit capabilities for an ID that isn't compiled in yet (see [Capabilities](#capabilities)):
 
 ```swift
-ClaudeLanguageModel(name: .opus5, auth: auth)
+ClaudeLanguageModel(name: .opus5_5, auth: auth)
 ```
 
-Constants mirror API model IDs (`.opus5` is `claude-opus-5`) and carry each model's capabilities. New models ship as new constants in package releases.
+Constants mirror API model IDs (`.opus5_5` is `claude-opus-5-5`) and carry each model's capabilities. New models ship as new constants in package releases.
 
-Dateless model IDs like `claude-opus-5` (the 4.6 generation onward) are pinned snapshots, not evergreen pointers — the model behind an ID doesn't change underneath you.
+Dateless model IDs like `claude-opus-5-5` (the 4.6 generation onward) are pinned snapshots, not evergreen pointers — the model behind an ID doesn't change underneath you.
 
 ### Capabilities
 
@@ -106,12 +106,36 @@ ClaudeLanguageModel(name: model, auth: auth)
 Pin a Claude effort level for every request with `fixedEffort:`. It takes precedence over the framework's per-request reasoning hints. The API defaults to `high` when no effort is sent:
 
 ```swift
-ClaudeLanguageModel(name: .opus5, auth: auth, fixedEffort: .xhigh)
+ClaudeLanguageModel(name: .opus5_5, auth: auth, fixedEffort: .xhigh)
 ```
 
 The framework's reasoning levels map to effort per request: `.light` → `low`, `.moderate` → `medium`, `.deep` → `high`, and `.custom` accepts a Claude effort name directly (`"xhigh"`, `"max"`). Levels a model doesn't accept are dropped — a reasoning level is a hint, not a contract.
 
 The level must be one the model accepts — each model declares which of the five levels (`low`, `medium`, `high`, `xhigh`, `max`) it takes.
+
+### Fallbacks
+
+Some models decline requests in certain policy areas, such as cybersecurity or biology. Name fallback models with `fallbacks:`, and the API retries a declined request on them, in order, within the same request:
+
+```swift
+ClaudeLanguageModel(name: .opus5_5, auth: auth, fallbacks: [.opus4_8])
+```
+
+You can name up to three fallbacks, and each one must be a model that the requested model allows as a fallback. To use the requested model's default fallback configuration instead, pass `fallbacks: .serverDefault`. The API then picks the fallback that's recommended for the policy area of the refusal, and for an area with no recommended fallback, the refusal stands.
+
+A model can decline after it has started to answer. The fallback model then continues from the declining model's text, so the response reads as one answer. An empty text segment marks the handover, and the response entry reports it:
+
+```swift
+for case .response(let entry) in session.transcript {
+  if let handover = entry.claudeHandovers.last {
+    print("\(handover.fromModelID) declined, and \(handover.toModelID) finished the answer")
+  }
+}
+```
+
+After a fallback, the API serves the conversation's next requests straight from the fallback model, for about an hour. Those responses have no handover. To see which model served a response, use `entry.claudeModelID`.
+
+Each fallback gets the thinking and effort it accepts, the same way the requested model does. With `fixedEffort:`, each fallback gets the closest level it accepts. A fallback can also narrow what the model offers. A schema or an image needs every model in the chain to support it, and sampling parameters are sent only when every model accepts them. `session.usage` counts the tokens of the model that served each response, not the tokens of a declined attempt. With `.proxied`, the relay has to forward the `anthropic-beta` header, because fallbacks need it.
 
 ## Authentication
 
@@ -171,6 +195,16 @@ from the Keychain, and renewing an expired token costs only a local Secure
 Enclave signature and one short round trip (two after an app relaunch);
 renewal never repeats the attestation.
 Credentials are device-bound and never sync or back up.
+
+### User profiles
+
+If your app makes requests on behalf of its users, attribute each request to that user's profile. Your backend creates one profile per user with the API's user profiles endpoints (`/v1/user_profiles`). It stores the profile's ID with the user, and passes that ID to the app. The app then passes the ID when it creates the model:
+
+```swift
+ClaudeLanguageModel(name: .opus5_5, auth: auth, userProfileID: profileID)
+```
+
+The bridge sends the ID in the `anthropic-user-profile-id` header on every request, along with the `user-profiles-2026-08-18` beta. The API checks the ID, so an unknown ID fails the request. With `.proxied`, the relay has to forward both headers.
 
 ## Streaming
 

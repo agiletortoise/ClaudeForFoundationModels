@@ -1,6 +1,7 @@
 // Copyright 2026 Anthropic PBC
 // SPDX-License-Identifier: Apache-2.0
 
+import ClaudeAPI
 import Foundation
 import FoundationModels
 import Testing
@@ -34,6 +35,93 @@ import Testing
     let request = try #require(transport.lastRequest)
     #expect(request.value(forHTTPHeaderField: "X-App-Token") == "abc")
     #expect(request.value(forHTTPHeaderField: "x-api-key") == nil)
+  }
+
+  @Test func `fallbacks reach the wire with the opt-in, after a proxy's own betas`() async throws {
+    let transport = MockTransport(body: okStream)
+    let session = LanguageModelSession(
+      model: StubbedClaudeModel(
+        transport: transport,
+        auth: .proxied(headers: ["Anthropic-Beta": "feature-1"]),
+        model: .opus5,
+        fallbacks: [.opus4_8]
+      )
+    )
+
+    _ = try await session.respond(to: "hi")
+
+    let request = try #require(transport.lastRequest)
+    #expect(
+      request.value(forHTTPHeaderField: "anthropic-beta")
+        == "feature-1,\(Fallbacks.betaHeader)"
+    )
+    let body = try #require(request.httpBody)
+    let json = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+    #expect(json["model"] as? String == "claude-opus-5")
+    let fallbacks = try #require(json["fallbacks"] as? [[String: Any]])
+    #expect(fallbacks.count == 1)
+    #expect(fallbacks.first?["model"] as? String == "claude-opus-4-8")
+    #expect(fallbacks.first?.count == 1)
+  }
+
+  // The profile's beta goes after the proxy's and the fallbacks' betas. The
+  // configured profile replaces a proxy header of the same name, however it's
+  // spelled, so the request carries one profile.
+  @Test func `a user profile reaches the wire, after the other betas`() async throws {
+    let transport = MockTransport(body: okStream)
+    let session = LanguageModelSession(
+      model: StubbedClaudeModel(
+        transport: transport,
+        auth: .proxied(
+          headers: ["Anthropic-Beta": "feature-1", "Anthropic-User-Profile-Id": "uprof_stale"]
+        ),
+        model: .opus5,
+        fallbacks: [.opus4_8],
+        userProfileID: "uprof_test_1"
+      )
+    )
+
+    _ = try await session.respond(to: "hi")
+
+    let request = try #require(transport.lastRequest)
+    #expect(request.value(forHTTPHeaderField: "anthropic-user-profile-id") == "uprof_test_1")
+    #expect(
+      request.value(forHTTPHeaderField: "anthropic-beta")
+        == "feature-1,\(Fallbacks.betaHeader),\(UserProfiles.betaHeader)"
+    )
+    let names = request.allHTTPHeaderFields?.keys
+      .filter {
+        $0.caseInsensitiveCompare(HeaderName.userProfileID) == .orderedSame
+      }
+    #expect(names?.count == 1)
+  }
+
+  @Test func `setting a header replaces it, however its name is spelled`() {
+    #expect(
+      ClaudeExecutor.headers(
+        ["Anthropic-User-Profile-Id": "uprof_old", "X-App-Token": "abc"],
+        setting: HeaderName.userProfileID,
+        to: "uprof_new"
+      ) == ["Anthropic-User-Profile-Id": "uprof_new", "X-App-Token": "abc"]
+    )
+    #expect(
+      ClaudeExecutor.headers([:], setting: HeaderName.userProfileID, to: "uprof_new")
+        == ["anthropic-user-profile-id": "uprof_new"]
+    )
+  }
+
+  @Test func `a beta joins anthropic-beta once, however the header is spelled`() {
+    #expect(
+      ClaudeExecutor.headers(["X-App-Token": "abc"], addingBetas: []) == ["X-App-Token": "abc"]
+    )
+    #expect(ClaudeExecutor.headers([:], addingBetas: ["beta-1"]) == ["anthropic-beta": "beta-1"])
+    #expect(
+      ClaudeExecutor.headers(
+        ["ANTHROPIC-BETA": "beta-0, beta-1"],
+        addingBetas: ["beta-1", "beta-2"]
+      )
+        == ["ANTHROPIC-BETA": "beta-0,beta-1,beta-2"]
+    )
   }
 
   @Test func `an empty api key fails before any request is sent`() async throws {

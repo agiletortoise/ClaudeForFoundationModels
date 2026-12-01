@@ -22,6 +22,8 @@ public struct ClaudeExecutor: LanguageModelExecutor {
     public let serverTools: Set<ClaudeServerTool>
     public let timeout: TimeInterval
     public let fixedEffort: ClaudeModel.Effort?
+    public let fallbacks: ClaudeFallbacks
+    public let userProfileID: String?
 
     public init(
       model: ClaudeModel,
@@ -29,7 +31,9 @@ public struct ClaudeExecutor: LanguageModelExecutor {
       authMode: AuthMode,
       serverTools: Set<ClaudeServerTool> = [],
       timeout: TimeInterval,
-      fixedEffort: ClaudeModel.Effort? = nil
+      fixedEffort: ClaudeModel.Effort? = nil,
+      fallbacks: ClaudeFallbacks = [],
+      userProfileID: String? = nil
     ) {
       self.model = model
       self.baseURL = baseURL
@@ -37,6 +41,8 @@ public struct ClaudeExecutor: LanguageModelExecutor {
       self.serverTools = serverTools
       self.timeout = timeout
       self.fixedEffort = fixedEffort
+      self.fallbacks = fallbacks
+      self.userProfileID = userProfileID
     }
   }
 
@@ -125,7 +131,8 @@ public struct ClaudeExecutor: LanguageModelExecutor {
         from: request,
         model: configuration.model,
         fixedEffort: configuration.fixedEffort,
-        serverTools: configuration.serverTools
+        serverTools: configuration.serverTools,
+        fallbacks: configuration.fallbacks
       )
       var translator = EventTranslator()
       var request = built.request
@@ -134,7 +141,12 @@ public struct ClaudeExecutor: LanguageModelExecutor {
       // when the content so far is sent back. A pause that delivered nothing
       // would be re-sent unchanged, so it ends the turn instead.
       while true {
-        let stopReason = try await send(request, translating: &translator, into: channel)
+        let stopReason = try await send(
+          request,
+          betas: built.betas,
+          translating: &translator,
+          into: channel
+        )
         let content = translator.continuationContent
         guard stopReason == .pauseTurn, content.count > sentCount else { return }
         try Task.checkCancellation()
@@ -160,11 +172,13 @@ public struct ClaudeExecutor: LanguageModelExecutor {
   /// turn's translator, refreshing a rejected App Attest token once.
   private func send(
     _ request: MessagesRequest,
+    betas: [String],
     translating translator: inout EventTranslator,
     into channel: LanguageModelExecutorGenerationChannel
   ) async throws -> StopReason? {
     let channelWritten = Mutex(false)
-    let (headers, bearer) = try await authContext()
+    let (authHeaders, bearer) = try await authContext()
+    let headers = requestHeaders(authHeaders, betas: betas)
     do {
       return try await translator.translate(
         client.stream(request, headers: headers),
@@ -183,7 +197,7 @@ public struct ClaudeExecutor: LanguageModelExecutor {
       let (retryHeaders, retryBearer) = try await authContext()
       do {
         return try await translator.translate(
-          client.stream(request, headers: retryHeaders),
+          client.stream(request, headers: requestHeaders(retryHeaders, betas: betas)),
           into: channel
         )
       } catch let error as APIError where error.kind == .authentication {
@@ -191,6 +205,49 @@ public struct ClaudeExecutor: LanguageModelExecutor {
         throw error
       }
     }
+  }
+
+  /// The headers for one request: the credential's (see ``authContext()``),
+  /// the user profile's, and the betas. A user profile adds its own beta.
+  private func requestHeaders(_ credential: [String: String], betas: [String]) -> [String: String] {
+    guard let userProfileID = configuration.userProfileID else {
+      return Self.headers(credential, addingBetas: betas)
+    }
+    let profiled = Self.headers(credential, setting: HeaderName.userProfileID, to: userProfileID)
+    return Self.headers(profiled, addingBetas: betas + [UserProfiles.betaHeader])
+  }
+
+  /// `headers` with `betas` added to `anthropic-beta`, after any values the
+  /// headers already carry there (a proxy's, under ``AuthMode/proxied(headers:)``).
+  /// The list is sent joined with commas, and each value appears once.
+  static func headers(_ headers: [String: String], addingBetas betas: [String]) -> [String: String]
+  {
+    guard !betas.isEmpty else { return headers }
+    let name = spelling(of: HeaderName.beta, in: headers)
+    let present = (headers[name] ?? "").split(separator: ",")
+      .map { $0.trimmingCharacters(in: .whitespaces) }
+      .filter { !$0.isEmpty }
+    var merged = headers
+    merged[name] = (present + betas.filter { !present.contains($0) }).joined(separator: ",")
+    return merged
+  }
+
+  /// `headers` with `value` set for the header `name`.
+  static func headers(
+    _ headers: [String: String],
+    setting name: String,
+    to value: String
+  ) -> [String: String] {
+    var updated = headers
+    updated[spelling(of: name, in: headers)] = value
+    return updated
+  }
+
+  /// The key that `headers` uses for the header `name`, or `name` itself when
+  /// there's none. Header names are case-insensitive, so a header that's
+  /// already there keeps its spelling, and it isn't sent twice.
+  private static func spelling(of name: String, in headers: [String: String]) -> String {
+    headers.keys.first { $0.caseInsensitiveCompare(name) == .orderedSame } ?? name
   }
 
   /// Per-request headers merged over `ClaudeClient`'s defaults, and the

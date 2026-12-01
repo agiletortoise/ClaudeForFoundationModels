@@ -30,15 +30,23 @@ public struct ClaudeLanguageModel: Sendable {
   public let timeout: TimeInterval
   public let serverTools: Set<ClaudeServerTool>
   public let fixedEffort: ClaudeModel.Effort?
+  public let fallbacks: ClaudeFallbacks
+  public let userProfileID: String?
   let authMode: AuthMode
 
   /// - Parameters:
-  ///   - name: Claude model identifier. Use a constant (`.sonnet5`, `.opus5`,
-  ///     `.haiku4_5`), or construct a ``ClaudeModel`` with explicit capabilities
+  ///   - name: Claude model identifier. Use a constant (`.sonnet5`, `.opus5_5`,
+  ///     `.haiku5_5`), or construct a ``ClaudeModel`` with explicit capabilities
   ///     for IDs not yet compiled in.
   ///   - auth: Credential mode. `.apiKey` for prototyping; `.proxied` with a
   ///     custom `baseURL` to route through a developer-run relay that adds
   ///     credentials server-side.
+  ///   - userProfileID: The user profile to attribute every request to, when
+  ///     the app acts on behalf of someone other than your organization. This
+  ///     is the ID of a profile you created with the API's user profiles
+  ///     endpoints, and it starts with `uprof_`. It's sent in the
+  ///     `anthropic-user-profile-id` header. The API checks it, so a malformed
+  ///     or unknown ID fails the request. `nil` sends no profile.
   ///   - fixedEffort: Claude effort level, sent as `output_config.effort` on
   ///     every request. Fixed for the life of the model value: it takes
   ///     precedence over the framework's per-request reasoning hint, and is
@@ -46,16 +54,26 @@ public struct ClaudeLanguageModel: Sendable {
   ///     ``ClaudeModel/Effort/max``, which the framework's reasoning levels
   ///     don't express. Must be a level the model accepts
   ///     (``ClaudeModel/Capabilities/effortLevels``) — checked at
-  ///     initialization.
+  ///     initialization. Each of the `fallbacks` gets the closest level it
+  ///     accepts.
+  ///   - fallbacks: Substitute models the API tries, in order, when `name`
+  ///     declines a request for policy reasons. See ``ClaudeFallbacks``.
+  ///     A fallback can narrow what the model offers. Images and guided
+  ///     generation need every model in the chain to support them, and
+  ///     sampling parameters are sent only when every model accepts them.
   ///   - serverTools: Tools that execute on Anthropic's infrastructure
   ///     (web search, code execution). Distinct from the framework's
   ///     `tools:` array, which the framework invokes client-side.
   ///   - baseURL: API endpoint. Override to point at a developer-run proxy
   ///     that adds authentication server-side (use with ``AuthMode/proxied``).
+  ///     Credentials are only ever sent to this scheme, host, and port: a
+  ///     redirect elsewhere fails the request instead of being followed.
   public init(
     name: ClaudeModel,
     auth: AuthMode,
+    userProfileID: String? = nil,
     fixedEffort: ClaudeModel.Effort? = nil,
+    fallbacks: ClaudeFallbacks = [],
     serverTools: Set<ClaudeServerTool> = [],
     baseURL: URL = ClaudeLanguageModel.defaultBaseURL,
     timeout: TimeInterval = 60
@@ -72,6 +90,8 @@ public struct ClaudeLanguageModel: Sendable {
     self.model = name
     self.authMode = auth
     self.fixedEffort = fixedEffort
+    self.fallbacks = fallbacks
+    self.userProfileID = userProfileID
     self.serverTools = serverTools
     self.baseURL = baseURL
     self.timeout = timeout
@@ -101,12 +121,18 @@ extension ClaudeLanguageModel: LanguageModel {
   public typealias Executor = ClaudeExecutor
 
   /// Derived from the model's ``ClaudeModel/Capabilities`` so the framework
-  /// only routes work the bridge will actually send.
+  /// only routes work the bridge will actually send. Images and guided
+  /// generation are contracts, so they need every model in
+  /// ``fallbacks`` to support them as well. Reasoning is a hint, so it
+  /// follows the requested model alone.
   public var capabilities: LanguageModelCapabilities {
+    let chain = [model] + fallbacks.knownModels
     var capabilities: [LanguageModelCapabilities.Capability] = [.toolCalling]
-    if model.capabilities.imageInput { capabilities.append(.vision) }
+    if chain.allSatisfy(\.capabilities.imageInput) { capabilities.append(.vision) }
     if model.capabilities.adaptiveThinking { capabilities.append(.reasoning) }
-    if model.capabilities.structuredOutput { capabilities.append(.guidedGeneration) }
+    if chain.allSatisfy(\.capabilities.structuredOutput) {
+      capabilities.append(.guidedGeneration)
+    }
     return LanguageModelCapabilities(capabilities)
   }
 
@@ -117,7 +143,9 @@ extension ClaudeLanguageModel: LanguageModel {
       authMode: authMode,
       serverTools: serverTools,
       timeout: timeout,
-      fixedEffort: fixedEffort
+      fixedEffort: fixedEffort,
+      fallbacks: fallbacks,
+      userProfileID: userProfileID
     )
   }
 }

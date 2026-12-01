@@ -9,6 +9,7 @@ package struct ClaudeClient: Sendable {
   private let transport: any HTTPTransport
 
   /// Production initializer — talks to the API over `URLSession`.
+  @available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
   package init(configuration: Configuration, session: URLSession = .shared) {
     self.init(configuration: configuration, transport: URLSessionTransport(session: session))
   }

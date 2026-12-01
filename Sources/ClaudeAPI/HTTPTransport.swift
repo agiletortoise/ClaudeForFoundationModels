@@ -24,6 +24,7 @@ package enum HTTPTransportError: Error, Sendable, Hashable {
   case crossOriginRedirect(to: URL)
 }
 
+@available(iOS 16.0, macOS 13.0, tvOS 16.0, watchOS 9.0, visionOS 1.0, *)
 extension HTTPTransportError: LocalizedError {
   package var errorDescription: String? {
     switch self {
@@ -34,6 +35,7 @@ extension HTTPTransportError: LocalizedError {
 }
 
 /// `URLSession`-backed transport used in production.
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
 package struct URLSessionTransport: HTTPTransport {
   private let session: URLSession
 
@@ -82,6 +84,7 @@ package struct URLSessionTransport: HTTPTransport {
 /// A refused redirect makes `URLSession` complete the task with the 3xx
 /// response itself, which callers would otherwise take for a success, so the
 /// refusal is recorded and ``checkRefused()`` turns it into an error.
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
 final class RedirectPolicy: NSObject, URLSessionTaskDelegate, Sendable {
   /// Nil when the request had no usable URL, in which case nothing is
   /// followed.
